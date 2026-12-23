@@ -77,6 +77,7 @@ h2{font-size:18px;margin:24px 0 0;font-weight:600;border-top:1px solid var(--lin
  <label for="mm">Магнітуда від <span id="mmv"></span></label><input id="mm" type="range" min="4" max="7.5" step=".1" value="4">
  <label for="op">Щільність поверхні <span id="opv"></span></label><input id="op" type="range" min="0" max="100" value="22">
  <label for="sz">Розмір точок <span id="szv"></span></label><input id="sz" type="range" min="50" max="250" step="10" value="100">
+ <label for="qa">Щільність землетрусів <span id="qav"></span></label><input id="qa" type="range" min="5" max="100" value="50">
  <label class="chk"><input id="sl" type="checkbox" checked>Занурені плити</label>
  <label for="so" id="sow" style="margin:0">Видимість плит <span id="sov"></span><input id="so" type="range" min="10" max="100" value="50"></label>
  <label for="pl">Видимість меж плит <span id="plv"></span></label><input id="pl" type="range" min="0" max="100" value="70">
@@ -18913,7 +18914,7 @@ const ctl=new OrbitControls(cam,gl.domElement);
 Object.assign(ctl,{enablePan:false,enableDamping:true,dampingFactor:.08,minDistance:1.2,maxDistance:7});
 
 // Спільні для всіх шейдерів параметри: повзунки змінюють лише ці числа
-const U={uEx:{value:5},uTime:{value:0},uFade:{value:17},uPop:{value:.9},uDyn:{value:0},uMin:{value:4},uLo:{value:4},uMode:{value:0},uSize:{value:1},uPx:{value:1},uOp:{value:.22},uBack:{value:1},uSlab:{value:1},uEdge:{value:.7},uTex:{value:null}};
+const U={uEx:{value:5},uTime:{value:0},uFade:{value:17},uPop:{value:.9},uDyn:{value:0},uMin:{value:4},uLo:{value:4},uMode:{value:0},uSize:{value:1},uPx:{value:1},uOp:{value:.22},uBack:{value:1},uSlab:{value:1},uQa:{value:1},uEdge:{value:.7},uTex:{value:null}};
 // side: 1 на ближній півкулі, ~0.25 на дальній
 const SIDE=`uniform float uBack;float sideK(vec3 n,vec3 p){vec3 v=normalize(cameraPosition-p);float s=dot(n,v);return mix(.17*uBack,1.,smoothstep(-.12,.12,s));}`;
 
@@ -18991,8 +18992,8 @@ vA=k*a*mix(.7,1.,big);vR=pop;
 // хвиля спалаху: росте від ядра назовні й водночас слабшає
 vW=1.+2.6*(1.-pop);vS=pop>.02?vW:1.;
 float b=clamp(uPx*uSize*1.3*pow(1.85,q.y-4.)*3.9/-mv.z,uPx*.42,250.);vS=min(vS,500./b);gl_PointSize=b*vS;}`,
-fragmentShader:`varying vec3 vC;varying float vA,vR,vW,vS;float ball(float r){float x=max(0.,1.-r*r);return x*sqrt(x);}void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
-r*=vS;float a=min(1.,vA*(ball(r)+.75*vR*ball(r/vW)));gl_FragColor=vec4(vC*a,a*.6);}`});
+fragmentShader:`varying vec3 vC;varying float vA,vR,vW,vS;uniform float uQa;float ball(float r){float x=max(0.,1.-r*r);return x*sqrt(x);}void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
+r*=vS;float a=min(1.,uQa*vA*(ball(r)+.75*vR*ball(r/vW)));gl_FragColor=vec4(vC*a,a*.6);}`});
 const pts=new THREE.Points(new THREE.BufferGeometry(),pm);pts.frustumCulled=false;pts.renderOrder=2;scene.add(pts);
 
 let Q=[],t0=0,span=365,drawn=0;
@@ -19019,12 +19020,12 @@ const ticks={get 0(){const l=U.uLo.value,f=x=>String(Math.round(x*10)/10).replac
 function setT(t){U.uTime.value=t;$('tl').value=t;$('cur').setAttribute('d',`M${(t/span*365).toFixed(2)} 0V36`);if(U.uDyn.value)$('now').textContent=(span<=40?ft:fd).format(t0+Math.min(t,span)*DAY);dirty=1}
 const ru=(n,a,b,c)=>{const x=n%10,y=n%100;return n+' '+(x===1&&y!==11?a:x>1&&x<5&&(y<12||y>14)?b:c)},dur=d=>d<1/24?ru(Math.max(1,Math.round(d*1440)),'хвилину','хвилини','хвилин'):d<2?ru(Math.round(d*24),'годину','години','годин'):d<60?ru(Math.round(d),'добу','доби','діб'):d<730?ru(Math.round(d/30.4),'місяць','місяці','місяців'):ru(Math.round(d/365.25),'рік','роки','років');
 function sync(){U.uEx.value=+$('ex').value;U.uMin.value=+$('mm').value;U.uOp.value=$('op').value/100;U.uSize.value=$('sz').value/100;U.uMode.value=+$('colr').value;{const v=+$('tr').value,f=v?span*10**(-3.5*v/100):Infinity;U.uFade.value=v?f:1e9;U.uPop.value=Math.min(.45*$('sp').value,f/5);
-  $('trv').textContent=v?'за '+dur(f):'не гаснуть'}U.uBack.value=+$('bk').checked;back.visible=$('bk').checked;U.uEdge.value=$('pl').value/100;walls.visible=+$('pl').value>0;$('plv').textContent=$('pl').value+'%';slabMesh.visible=$('sl').checked;$('sow').hidden=!$('sl').checked;U.uSlab.value=$('so').value/50;$('sov').textContent=$('so').value+'%';
+  $('trv').textContent=v?'за '+dur(f):'не гаснуть'}U.uBack.value=+$('bk').checked;back.visible=$('bk').checked;U.uQa.value=$('qa').value/50;$('qav').textContent=$('qa').value+'%';U.uEdge.value=$('pl').value/100;walls.visible=+$('pl').value>0;$('plv').textContent=$('pl').value+'%';slabMesh.visible=$('sl').checked;$('sow').hidden=!$('sl').checked;U.uSlab.value=$('so').value/50;$('sov').textContent=$('so').value+'%';
  $('exv').textContent='×'+$('ex').value.replace('.',',');$('mmv').textContent=(+$('mm').value).toFixed(1).replace('.',',');$('opv').textContent=$('op').value+'%';$('szv').textContent=$('sz').value+'%';
  const m=+$('colr').value;$('ramp').style.background=`linear-gradient(90deg,${(m?DR:RAMP).join()})`;$('ticks').replaceChildren(...ticks[m].map(s=>Object.assign(document.createElement('i'),{textContent:s,style:'font-style:normal'})));
  let n=0;for(const e of Q)if(e.m>=U.uMin.value-.001)n++;
  if(Q.length){const y=e=>dt({month:'long',year:'numeric'}).format(e.t),a=y(Q[0]),b=y(Q.at(-1)),y1=new Date(Q[0].t).getUTCFullYear(),full=y1===new Date(Q.at(-1).t).getUTCFullYear()&&span>360;$('sum').textContent=`Подій: ${nf.format(n)}, ${full?y1+' рік':a===b?a:a+' – '+b}`};dirty=1}
-for(const i of['ex','mm','op','sz','colr','tr','sp','sl','so','bk','pl','ro'])$(i).addEventListener('input',sync);
+for(const i of['ex','mm','op','sz','colr','qa','tr','sp','sl','so','bk','pl','ro'])$(i).addEventListener('input',sync);
 function play(p){playing=p;$('play').textContent=p?'Пауза':'Пуск';if(p&&U.uTime.value>=span)setT(0)}
 function mode(d){U.uDyn.value=+d;$('ms').setAttribute('aria-pressed',!d);$('md').setAttribute('aria-pressed',d);for(const i of['play','sp','fw','line'])$(i).hidden=!d;$('now').textContent='';$('tip').hidden=true;setT(U.uTime.value);play(d)}
 $('ms').onclick=()=>mode(false);$('md').onclick=()=>mode(true);$('play').onclick=()=>play(!playing);
