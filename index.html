@@ -18977,7 +18977,7 @@ slabMesh.renderOrder=1;slabMesh.frustumCulled=false;scene.add(slabMesh)}
 const RAMP=['#4fb0bd','#ffe08a','#ff8a3c','#ff3b4e'],DR=['#ffe08a','#ff8a5c','#d65a9a','#7f8cff'];
 const v3=a=>a.map(h=>{const n=parseInt(h.slice(1),16);return`vec3(${[n>>16,n>>8&255,n&255].map(x=>(x/255).toFixed(3))})`});
 const pm=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
-vertexShader:SIDE+`uniform float uEx,uTime,uFade,uPop,uDyn,uMin,uLo,uMode,uSize,uPx;attribute vec3 q;varying vec3 vC;varying float vA,vR;
+vertexShader:SIDE+`uniform float uEx,uTime,uFade,uPop,uDyn,uMin,uLo,uMode,uSize,uPx;attribute vec3 q;varying vec3 vC;varying float vA,vR,vW,vS;
 vec3 ramp(float t,vec3 a,vec3 b,vec3 c,vec3 d){t=clamp(t,0.,1.)*3.;return t<1.?mix(a,b,t):t<2.?mix(b,c,t-1.):mix(c,d,t-2.);}
 void main(){float age=uTime-q.z,a=1.,pop=0.;
 if(uDyn>.5){a=age<0.?0.:exp(-4.*age/uFade);pop=age<0.?0.:exp(-age/uPop);}
@@ -18987,10 +18987,12 @@ float big=clamp((q.y-4.)/4.,0.,1.);
 vC=uMode<.5?ramp((q.y-uLo)/(7.-uLo),${v3(RAMP)}):ramp(sqrt(q.x/650.),${v3(DR)});
 vC=mix(vC,vec3(1.),pop*.45);
 float k=sideK(position,p);
-vA=k*a*mix(.42,.8,big);vR=pop;
-gl_PointSize=clamp(uPx*uSize*pow(1.85,q.y-4.)*(1.+pop*1.6)*3.9/-mv.z,uPx*.42,250.);}`,
-fragmentShader:`varying vec3 vC;varying float vA,vR;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
-float body=(1.-smoothstep(.8,1.,r))*(.55+.45*r*r),a=vA*body;gl_FragColor=vec4(vC*a,a*.6);}`});
+vA=k*a*mix(.7,1.,big);vR=pop;
+// хвиля спалаху: росте від ядра назовні й водночас слабшає
+vW=1.+2.6*(1.-pop);vS=pop>.02?vW:1.;
+float b=clamp(uPx*uSize*1.3*pow(1.85,q.y-4.)*3.9/-mv.z,uPx*.42,250.);vS=min(vS,500./b);gl_PointSize=b*vS;}`,
+fragmentShader:`varying vec3 vC;varying float vA,vR,vW,vS;float ball(float r){float x=max(0.,1.-r*r);return x*sqrt(x);}void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
+r*=vS;float a=min(1.,vA*(ball(r)+.75*vR*ball(r/vW)));gl_FragColor=vec4(vC*a,a*.6);}`});
 const pts=new THREE.Points(new THREE.BufferGeometry(),pm);pts.frustumCulled=false;pts.renderOrder=2;scene.add(pts);
 
 let Q=[],t0=0,span=365,drawn=0;
@@ -19016,7 +19018,7 @@ let dirty=1,playing=false,test=null;
 const ticks={get 0(){const l=U.uLo.value,f=x=>String(Math.round(x*10)/10).replace('.',',');return['M'+f(l),f(l+(7-l)/3),f(l+(7-l)*2/3),'7+']},1:['0 км','70','290','650']};
 function setT(t){U.uTime.value=t;$('tl').value=t;$('cur').setAttribute('d',`M${(t/span*365).toFixed(2)} 0V36`);if(U.uDyn.value)$('now').textContent=(span<=40?ft:fd).format(t0+Math.min(t,span)*DAY);dirty=1}
 const ru=(n,a,b,c)=>{const x=n%10,y=n%100;return n+' '+(x===1&&y!==11?a:x>1&&x<5&&(y<12||y>14)?b:c)},dur=d=>d<1/24?ru(Math.max(1,Math.round(d*1440)),'хвилину','хвилини','хвилин'):d<2?ru(Math.round(d*24),'годину','години','годин'):d<60?ru(Math.round(d),'добу','доби','діб'):d<730?ru(Math.round(d/30.4),'місяць','місяці','місяців'):ru(Math.round(d/365.25),'рік','роки','років');
-function sync(){U.uEx.value=+$('ex').value;U.uMin.value=+$('mm').value;U.uOp.value=$('op').value/100;U.uSize.value=$('sz').value/100;U.uMode.value=+$('colr').value;{const v=+$('tr').value,f=v?span*10**(-3.5*v/100):Infinity;U.uFade.value=v?f:1e9;U.uPop.value=Math.min(.3*$('sp').value,f/5);
+function sync(){U.uEx.value=+$('ex').value;U.uMin.value=+$('mm').value;U.uOp.value=$('op').value/100;U.uSize.value=$('sz').value/100;U.uMode.value=+$('colr').value;{const v=+$('tr').value,f=v?span*10**(-3.5*v/100):Infinity;U.uFade.value=v?f:1e9;U.uPop.value=Math.min(.45*$('sp').value,f/5);
   $('trv').textContent=v?'за '+dur(f):'не гаснуть'}U.uBack.value=+$('bk').checked;back.visible=$('bk').checked;U.uEdge.value=$('pl').value/100;walls.visible=+$('pl').value>0;$('plv').textContent=$('pl').value+'%';slabMesh.visible=$('sl').checked;$('sow').hidden=!$('sl').checked;U.uSlab.value=$('so').value/50;$('sov').textContent=$('so').value+'%';
  $('exv').textContent='×'+$('ex').value.replace('.',',');$('mmv').textContent=(+$('mm').value).toFixed(1).replace('.',',');$('opv').textContent=$('op').value+'%';$('szv').textContent=$('sz').value+'%';
  const m=+$('colr').value;$('ramp').style.background=`linear-gradient(90deg,${(m?DR:RAMP).join()})`;$('ticks').replaceChildren(...ticks[m].map(s=>Object.assign(document.createElement('i'),{textContent:s,style:'font-style:normal'})));
@@ -19050,7 +19052,9 @@ ctl.addEventListener('change',()=>dirty=1);
 const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;gl.setSize(w,h);cam.aspect=w/h;cam.fov=2*Math.atan(.325*Math.max(1,h/w))/RAD;cam.updateProjectionMatrix();U.uPx.value=gl.getPixelRatio()*Math.min(w,h)/220;dirty=1};
 const rs=new ResizeObserver(size);rs.observe(stage);size();
 let last=0;
-function frame(now){requestAnimationFrame(frame);const s=last?(now-last)/1000:0;last=now;
+// неактивна вкладка: час стоїть, після повернення рух іде далі з того самого місця
+document.addEventListener('visibilitychange',()=>{last=0;if(test){delete test.s0;delete test.a;test.n=0}});
+function frame(now){requestAnimationFrame(frame);const s=last?Math.min((now-last)/1000,.1):0;last=now;
  if(playing||test){let t=U.uTime.value+Math.min(s,.1)*+$('sp').value;if(t>=span){if(test)t=0;else{t=span;play(false)}}setT(t)}
  if(test){test.s0??=now;const el=now-test.s0;if(el>600){test.a??=now;test.n++}
   if(el>4600){const fps=(test.n-1)/(now-test.a)*1000;$('res').textContent=`${Math.round(fps)} кадрів/с на ${nf.format(drawn)} точках`;const o=test.old;test=null;mode(o.d);play(o.p&&o.d);setT(o.t)}}
